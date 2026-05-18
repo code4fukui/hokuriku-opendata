@@ -1,0 +1,2 @@
+# hokuriku-opendata
+
