@@ -153,7 +153,6 @@
       border-radius: 8px;
       box-shadow: 0 12px 30px rgba(31, 41, 51, 0.16);
       pointer-events: none;
-      transform: translate(-50%, calc(-100% - 14px));
       opacity: 0;
       transition: opacity 120ms ease;
       font-size: 13px;
@@ -487,6 +486,18 @@
       }
     };
 
+    const positionTooltip = (tip, rect, x, pointerY) => {
+      const margin = 8;
+      const tipW = tip.offsetWidth;
+      const tipH = tip.offsetHeight;
+      const left = Math.min(Math.max(x - tipW / 2, margin), rect.width - tipW - margin);
+      const above = pointerY - tipH - 14;
+      const below = pointerY + 14;
+      const top = above >= margin ? above : Math.min(below, rect.height - tipH - margin);
+      tip.style.left = `${left}px`;
+      tip.style.top = `${Math.max(margin, top)}px`;
+    };
+
     const showTooltip = (event) => {
       if (!pointsByYear.length) return;
       const rect = canvas.getBoundingClientRect();
@@ -499,9 +510,8 @@
         <div class="tooltip-row"><span>${name}</span><strong>${axisBySeries[name] === "right" ? formatPercent(nearest.values[name]) : formatYen(nearest.values[name])}</strong></div>
       `).join("");
       tooltip.innerHTML = `<div class="tooltip-year">${nearest.year}年度</div>${rows}`;
-      tooltip.style.left = `${nearest.x}px`;
-      tooltip.style.top = `${Math.max(80, event.clientY - rect.top)}px`;
       tooltip.classList.add("visible");
+      positionTooltip(tooltip, rect, nearest.x, event.clientY - rect.top);
     };
 
     canvas.addEventListener("pointermove", showTooltip);

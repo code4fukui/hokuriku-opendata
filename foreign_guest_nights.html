@@ -1,0 +1,933 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>北陸3県 国籍別外国人延べ宿泊者数</title>
+  <style>
+    :root {
+      color-scheme: light;
+      --bg: #f7f7f4;
+      --ink: #1f2933;
+      --muted: #65727f;
+      --line: #d7d9d3;
+      --panel: #ffffff;
+      --hokuriku: #33363d;
+      --toyama: #0f7b8f;
+      --ishikawa: #c44d58;
+      --fukui: #4d7c28;
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    body {
+      margin: 0;
+      min-height: 100vh;
+      background: var(--bg);
+      color: var(--ink);
+      font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      letter-spacing: 0;
+    }
+
+    main {
+      width: min(1120px, calc(100vw - 32px));
+      margin: 0 auto;
+      padding: 28px 0 34px;
+    }
+
+    header {
+      display: flex;
+      align-items: end;
+      justify-content: space-between;
+      gap: 16px;
+      margin-bottom: 18px;
+    }
+
+    h1 {
+      margin: 0;
+      font-size: clamp(22px, 3vw, 34px);
+      line-height: 1.2;
+      font-weight: 760;
+    }
+
+    .meta {
+      margin: 8px 0 0;
+      color: var(--muted);
+      font-size: 14px;
+    }
+
+    .source {
+      margin: 6px 0 0;
+      color: var(--muted);
+      font-size: 13px;
+    }
+
+    .source a {
+      color: var(--toyama);
+      text-decoration: underline;
+      text-underline-offset: 2px;
+    }
+
+    .status {
+      color: var(--muted);
+      font-size: 13px;
+      white-space: nowrap;
+    }
+
+    .controls {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      margin: 0 0 14px;
+      color: var(--ink);
+      font-size: 14px;
+    }
+
+    select {
+      min-width: 180px;
+      height: 36px;
+      padding: 0 34px 0 12px;
+      border: 1px solid var(--line);
+      border-radius: 6px;
+      background: #fff;
+      color: var(--ink);
+      font: inherit;
+    }
+
+    .chart-wrap {
+      position: relative;
+      height: min(68vh, 620px);
+      min-height: 420px;
+      background: var(--panel);
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      overflow: hidden;
+    }
+
+    .pie-wrap {
+      position: relative;
+      height: min(56vh, 460px);
+      min-height: 340px;
+      background: var(--panel);
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      overflow: hidden;
+    }
+
+    canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+    }
+
+    .legend {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px 18px;
+      align-items: center;
+      margin-top: 14px;
+      font-size: 14px;
+      color: var(--ink);
+    }
+
+    .chart-section {
+      margin-top: 28px;
+    }
+
+    .section-title {
+      margin: 0 0 12px;
+      font-size: 20px;
+      line-height: 1.3;
+    }
+
+    .legend-item {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      min-height: 22px;
+      cursor: pointer;
+      user-select: none;
+    }
+
+    .legend-item input {
+      accent-color: currentColor;
+      margin: 0;
+    }
+
+    .swatch {
+      width: 22px;
+      height: 3px;
+      border-radius: 2px;
+      background: currentColor;
+    }
+
+    .tooltip {
+      position: absolute;
+      min-width: 170px;
+      padding: 10px 12px;
+      background: rgba(255, 255, 255, 0.96);
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      box-shadow: 0 12px 30px rgba(31, 41, 51, 0.16);
+      pointer-events: none;
+      opacity: 0;
+      transition: opacity 120ms ease;
+      font-size: 13px;
+    }
+
+    .tooltip.visible {
+      opacity: 1;
+    }
+
+    .tooltip-year {
+      font-weight: 700;
+      margin-bottom: 5px;
+    }
+
+    .tooltip-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 16px;
+      line-height: 1.7;
+    }
+
+    .tooltip-row span:first-child {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      color: var(--muted);
+    }
+
+    .tooltip-swatch {
+      width: 10px;
+      height: 10px;
+      border-radius: 2px;
+      background: currentColor;
+      flex: 0 0 auto;
+    }
+
+    @media (max-width: 640px) {
+      main {
+        width: min(100vw - 20px, 1120px);
+        padding-top: 18px;
+      }
+
+      header {
+        display: block;
+      }
+
+      .status {
+        display: block;
+        margin-top: 8px;
+        white-space: normal;
+      }
+
+      .controls {
+        align-items: stretch;
+        flex-direction: column;
+        gap: 6px;
+      }
+
+      select {
+        width: 100%;
+      }
+
+      .chart-wrap {
+        height: 70vh;
+        min-height: 420px;
+      }
+    }
+  </style>
+</head>
+<body>
+  <main>
+    <header>
+      <div>
+        <h1>北陸3県 国籍別外国人延べ宿泊者数</h1>
+        <p class="meta">従業者数10人以上の施設。軸単位は万人泊。</p>
+        <p class="source">データ出典: <a href="https://hokurikudata.cloudfree.jp/2025/03/17/%ef%bc%99%ef%bc%8d%ef%bc%95%ef%bc%8e%e5%8c%97%e9%99%b8%ef%bc%93%e7%9c%8c%e3%81%ae%e5%9b%bd%e7%b1%8d%e5%88%a5%e8%a8%aa%e6%97%a5%e5%a4%96%e5%9b%bd%e4%ba%ba%e5%ae%bf%e6%b3%8a%e5%ae%a2/" target="_blank" rel="noopener">北陸3県の国籍別訪日外国人宿泊客</a></p>
+      </div>
+      <span id="status" class="status">読み込み中</span>
+    </header>
+
+    <div class="controls">
+      <label for="pie-year">年</label>
+      <select id="pie-year"></select>
+      <label for="pie-area">地域</label>
+      <select id="pie-area">
+        <option value="北陸三県計">北陸三県計</option>
+        <option value="富山">富山</option>
+        <option value="石川">石川</option>
+        <option value="福井">福井</option>
+      </select>
+    </div>
+
+    <section class="pie-wrap" aria-label="選択年と地域の国籍別外国人延べ宿泊者数 円グラフ">
+      <canvas id="pie-chart"></canvas>
+      <div id="pie-tooltip" class="tooltip"></div>
+    </section>
+
+    <div id="pie-legend" class="legend"></div>
+
+    <section class="chart-section">
+      <h2 class="section-title">北陸3県 国籍別外国人延べ宿泊者数 年次推移</h2>
+      <div class="controls">
+      <label for="nationality">国籍</label>
+      <select id="nationality"></select>
+      </div>
+
+      <section class="chart-wrap" aria-label="北陸3県の国籍別外国人延べ宿泊者数 折れ線グラフ">
+        <canvas id="chart"></canvas>
+        <div id="tooltip" class="tooltip"></div>
+      </section>
+
+      <div id="legend" class="legend"></div>
+    </section>
+
+    <section class="chart-section">
+      <h2 class="section-title">北陸3県 国籍別外国人延べ宿泊者数 国籍別割合</h2>
+      <div class="controls">
+        <label for="share-area">地域</label>
+        <select id="share-area">
+          <option value="北陸三県計">北陸三県計</option>
+          <option value="富山">富山</option>
+          <option value="石川">石川</option>
+          <option value="福井">福井</option>
+        </select>
+      </div>
+
+      <section class="chart-wrap" aria-label="選択地域の国籍別外国人延べ宿泊者割合 積み上げグラフ">
+        <canvas id="share-chart"></canvas>
+        <div id="share-tooltip" class="tooltip"></div>
+      </section>
+
+      <div id="share-legend" class="legend"></div>
+    </section>
+  </main>
+
+  <script type="module">
+    import { CSV } from "https://js.sabae.cc/CSV.js";
+
+    const colors = {
+      "北陸三県計": getComputedStyle(document.documentElement).getPropertyValue("--hokuriku").trim(),
+      "富山": getComputedStyle(document.documentElement).getPropertyValue("--toyama").trim(),
+      "石川": getComputedStyle(document.documentElement).getPropertyValue("--ishikawa").trim(),
+      "福井": getComputedStyle(document.documentElement).getPropertyValue("--fukui").trim(),
+    };
+    const areas = Object.keys(colors);
+    const canvas = document.getElementById("chart");
+    const ctx = canvas.getContext("2d");
+    const tooltip = document.getElementById("tooltip");
+    const status = document.getElementById("status");
+    const legend = document.getElementById("legend");
+    const nationalitySelect = document.getElementById("nationality");
+    const shareCanvas = document.getElementById("share-chart");
+    const shareCtx = shareCanvas.getContext("2d");
+    const shareTooltip = document.getElementById("share-tooltip");
+    const shareLegend = document.getElementById("share-legend");
+    const shareAreaSelect = document.getElementById("share-area");
+    const pieCanvas = document.getElementById("pie-chart");
+    const pieCtx = pieCanvas.getContext("2d");
+    const pieTooltip = document.getElementById("pie-tooltip");
+    const pieLegend = document.getElementById("pie-legend");
+    const pieYearSelect = document.getElementById("pie-year");
+    const pieAreaSelect = document.getElementById("pie-area");
+    const wrap = canvas.parentElement;
+    const shareWrap = shareCanvas.parentElement;
+    const pieWrap = pieCanvas.parentElement;
+    let rawRows = [];
+    let nationalities = [];
+    let chartData = null;
+    let pointsByYear = [];
+    let shareData = null;
+    let sharePointsByYear = [];
+    let shareLayers = [];
+    let pieSlices = [];
+    const nationalityColors = [
+      "#0f7b8f", "#c44d58", "#4d7c28", "#8561a9", "#d38b28", "#2f5d9b",
+      "#a05a2c", "#6a7f2a", "#a33f7a", "#267a5f", "#575e66", "#c85f33",
+      "#2e8ca8", "#8a4f9e", "#b14545", "#4f7f9e", "#7d6c2f", "#2f7562",
+      "#9a6744", "#6e6e8f", "#8d7c6a",
+    ];
+    const unknownColor = "#d8dbe0";
+    const visibleSeries = {
+      "北陸三県計": true,
+      "富山": true,
+      "石川": true,
+      "福井": true,
+    };
+
+    const allSeriesNames = () => {
+      const names = [...areas];
+      if (nationalitySelect.value !== "総数") {
+        names.push(...areas.map((area) => `${area}_割合`));
+      }
+      return names;
+    };
+
+    const colorForSeries = (name) => colors[name.replace("_割合", "")];
+
+    const formatGuests = (value) => {
+      return `${(value / 10000).toLocaleString("ja-JP", { maximumFractionDigits: 1 })}万人泊`;
+    };
+
+    const formatPercent = (value) => {
+      return `${value.toLocaleString("ja-JP", { maximumFractionDigits: 1 })}%`;
+    };
+
+    const niceMax = (value) => {
+      if (value <= 0) return 1;
+      const magnitude = 10 ** Math.floor(Math.log10(value));
+      const scaled = value / magnitude;
+      const step = scaled <= 2 ? 2 : scaled <= 5 ? 5 : 10;
+      return step * magnitude;
+    };
+
+    const makeNationalityOptions = () => {
+      nationalitySelect.replaceChildren();
+      for (const name of nationalities) {
+        const option = document.createElement("option");
+        option.value = name;
+        option.textContent = name;
+        nationalitySelect.append(option);
+      }
+    };
+
+    const makeYearOptions = () => {
+      pieYearSelect.replaceChildren();
+      for (const row of rawRows) {
+        const option = document.createElement("option");
+        option.value = row["年"];
+        option.textContent = `${row["年"]}年`;
+        pieYearSelect.append(option);
+      }
+      pieYearSelect.value = rawRows.at(-1)["年"];
+    };
+
+    const makeLegend = () => {
+      legend.replaceChildren();
+      for (const name of allSeriesNames()) {
+        if (visibleSeries[name] == null) {
+          visibleSeries[name] = !name.endsWith("_割合") || name === "北陸三県計_割合";
+        }
+        const item = document.createElement("label");
+        item.className = "legend-item";
+        item.style.color = colorForSeries(name);
+        const checkbox = document.createElement("input");
+        checkbox.type = "checkbox";
+        checkbox.checked = visibleSeries[name];
+        checkbox.addEventListener("change", () => {
+          const selectedCount = allSeriesNames().filter((seriesName) => visibleSeries[seriesName]).length;
+          if (!checkbox.checked && selectedCount === 1) {
+            checkbox.checked = true;
+            return;
+          }
+          visibleSeries[name] = checkbox.checked;
+          draw();
+          tooltip.classList.remove("visible");
+        });
+        const swatch = document.createElement("span");
+        swatch.className = "swatch";
+        if (name.endsWith("_割合")) swatch.style.opacity = "0.65";
+        const label = document.createElement("span");
+        label.textContent = name.endsWith("_割合") ? `${name.replace("_割合", "")} 割合` : name;
+        item.append(checkbox, swatch, label);
+        legend.append(item);
+      }
+    };
+
+    const colorForShareLayer = (name) => {
+      if (name === "未分類") return unknownColor;
+      return nationalityColors[shareLayers.indexOf(name) % nationalityColors.length];
+    };
+
+    const makeShareLegend = () => {
+      shareLegend.replaceChildren();
+      for (const name of shareLayers) {
+        const item = document.createElement("span");
+        item.className = "legend-item";
+        item.style.color = colorForShareLayer(name);
+        const swatch = document.createElement("span");
+        swatch.className = "swatch";
+        const label = document.createElement("span");
+        label.textContent = name;
+        item.append(swatch, label);
+        shareLegend.append(item);
+      }
+    };
+
+    const makePieLegend = () => {
+      pieLegend.replaceChildren();
+      for (const slice of pieSlices) {
+        const item = document.createElement("span");
+        item.className = "legend-item";
+        item.style.color = slice.color;
+        const swatch = document.createElement("span");
+        swatch.className = "swatch";
+        const label = document.createElement("span");
+        label.textContent = slice.name;
+        item.append(swatch, label);
+        pieLegend.append(item);
+      }
+    };
+
+    const updatePieData = () => {
+      const row = rawRows.find((d) => d["年"] === pieYearSelect.value);
+      const area = pieAreaSelect.value;
+      if (!row) return;
+      const total = Number(row[`${area}_総数`]);
+      const items = nationalities.filter((name) => name !== "総数");
+      let sum = 0;
+      const slices = items.map((name) => {
+        const value = Number(row[`${area}_${name}`]) || 0;
+        sum += value;
+        return { name, value };
+      });
+      const unknown = Math.max(0, total - sum);
+      if (unknown > 0) slices.push({ name: "未分類", value: unknown });
+      pieSlices = slices
+        .filter((slice) => slice.value > 0)
+        .sort((a, b) => {
+          if (a.name === "未分類") return 1;
+          if (b.name === "未分類") return -1;
+          if (a.name === "その他") return 1;
+          if (b.name === "その他") return -1;
+          return b.value - a.value;
+        })
+        .map((slice, index) => ({
+          ...slice,
+          total,
+          percent: total ? slice.value / total * 100 : 0,
+          color: slice.name === "未分類" ? unknownColor : nationalityColors[index % nationalityColors.length],
+        }));
+      makePieLegend();
+      drawPie();
+      pieTooltip.classList.remove("visible");
+    };
+
+    const updateChartData = () => {
+      const nationality = nationalitySelect.value;
+      chartData = rawRows.map((row) => {
+        const d = { year: Number(row["年"]) };
+        for (const area of areas) {
+          const value = Number(row[`${area}_${nationality}`]);
+          const total = Number(row[`${area}_総数`]);
+          d[area] = value;
+          d[`${area}_割合`] = total ? value / total * 100 : 0;
+        }
+        return d;
+      });
+      makeLegend();
+      draw();
+      tooltip.classList.remove("visible");
+    };
+
+    const updateShareChartData = () => {
+      const area = shareAreaSelect.value;
+      const items = nationalities.filter((name) => name !== "総数");
+      shareData = rawRows.map((row) => {
+        const total = Number(row[`${area}_総数`]);
+        const d = { year: Number(row["年"]) };
+        let itemSum = 0;
+        for (const name of items) {
+          const value = Number(row[`${area}_${name}`]);
+          itemSum += value;
+          d[name] = total ? value / total * 100 : 0;
+        }
+        d["未分類"] = total ? Math.max(0, total - itemSum) / total * 100 : 0;
+        return d;
+      });
+      const baseYear = shareData.find((d) => d.year === 2024) || shareData.at(-1);
+      shareLayers = [...items, "未分類"]
+        .map((name) => ({ name, value: baseYear[name] || 0 }))
+        .sort((a, b) => {
+          if (a.name === "未分類") return 1;
+          if (b.name === "未分類") return -1;
+          if (a.name === "その他") return 1;
+          if (b.name === "その他") return -1;
+          return b.value - a.value;
+        })
+        .map((d) => d.name);
+      makeShareLegend();
+      drawShare();
+      shareTooltip.classList.remove("visible");
+    };
+
+    const draw = () => {
+      if (!chartData) return;
+      const rect = wrap.getBoundingClientRect();
+      const dpr = window.devicePixelRatio || 1;
+      canvas.width = Math.round(rect.width * dpr);
+      canvas.height = Math.round(rect.height * dpr);
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+      const width = rect.width;
+      const height = rect.height;
+      const pad = {
+        top: 28,
+        right: nationalitySelect.value === "総数" ? (width < 720 ? 18 : 30) : (width < 720 ? 58 : 78),
+        bottom: width < 720 ? 54 : 44,
+        left: width < 720 ? 70 : 88,
+      };
+      const plotW = width - pad.left - pad.right;
+      const plotH = height - pad.top - pad.bottom;
+      const years = chartData.map((d) => d.year);
+      const seriesNames = allSeriesNames().filter((name) => visibleSeries[name]);
+      const guestSeries = seriesNames.filter((name) => !name.endsWith("_割合"));
+      const ratioSeries = seriesNames.filter((name) => name.endsWith("_割合"));
+      const maxValue = guestSeries.length ? niceMax(Math.max(...chartData.flatMap((d) => guestSeries.map((name) => d[name])))) : 1;
+      const maxRatio = ratioSeries.length ? Math.max(10, niceMax(Math.max(...chartData.flatMap((d) => ratioSeries.map((name) => d[name]))))) : null;
+      const minYear = years[0];
+      const maxYear = years[years.length - 1];
+      const x = (year) => pad.left + ((year - minYear) / (maxYear - minYear)) * plotW;
+      const y = (value) => pad.top + plotH - (value / maxValue) * plotH;
+      const yRatio = (value) => pad.top + plotH - (value / maxRatio) * plotH;
+
+      ctx.clearRect(0, 0, width, height);
+      ctx.fillStyle = "#fff";
+      ctx.fillRect(0, 0, width, height);
+      ctx.font = "12px system-ui, sans-serif";
+      ctx.textBaseline = "middle";
+
+      ctx.strokeStyle = "#e6e7e1";
+      ctx.lineWidth = 1;
+      ctx.fillStyle = "#65727f";
+      ctx.textAlign = "right";
+      const gridCount = 5;
+      for (let i = 0; i <= gridCount; i++) {
+        const value = (maxValue / gridCount) * i;
+        const gy = y(value);
+        ctx.beginPath();
+        ctx.moveTo(pad.left, gy);
+        ctx.lineTo(width - pad.right, gy);
+        ctx.stroke();
+        ctx.fillText(formatGuests(value), pad.left - 9, gy);
+      }
+      if (maxRatio) {
+        ctx.textAlign = "left";
+        ctx.fillStyle = "#65727f";
+        for (let i = 0; i <= gridCount; i++) {
+          const value = (maxRatio / gridCount) * i;
+          const gy = yRatio(value);
+          ctx.fillText(formatPercent(value), width - pad.right + 9, gy);
+        }
+      }
+
+      ctx.textAlign = "center";
+      ctx.textBaseline = "top";
+      for (let i = 0; i < years.length; i++) {
+        const tx = x(years[i]);
+        ctx.strokeStyle = "#eceee8";
+        ctx.beginPath();
+        ctx.moveTo(tx, pad.top);
+        ctx.lineTo(tx, pad.top + plotH);
+        ctx.stroke();
+        ctx.fillStyle = "#65727f";
+        ctx.fillText(String(years[i]), tx, pad.top + plotH + 12);
+      }
+
+      ctx.strokeStyle = "#aab0aa";
+      ctx.beginPath();
+      ctx.moveTo(pad.left, pad.top);
+      ctx.lineTo(pad.left, pad.top + plotH);
+      ctx.lineTo(width - pad.right, pad.top + plotH);
+      if (maxRatio) ctx.lineTo(width - pad.right, pad.top);
+      ctx.stroke();
+
+      pointsByYear = chartData.map((d) => ({ year: d.year, x: x(d.year), values: d }));
+      for (const name of seriesNames) {
+        const isRatio = name.endsWith("_割合");
+        ctx.strokeStyle = colorForSeries(name);
+        ctx.lineWidth = name === "北陸三県計" || name === "北陸三県計_割合" ? 3 : 2.2;
+        ctx.setLineDash(isRatio ? [7, 5] : []);
+        ctx.beginPath();
+        chartData.forEach((d, i) => {
+          const px = x(d.year);
+          const py = isRatio ? yRatio(d[name]) : y(d[name]);
+          if (i === 0) ctx.moveTo(px, py);
+          else ctx.lineTo(px, py);
+        });
+        ctx.stroke();
+        ctx.setLineDash([]);
+
+        ctx.fillStyle = colorForSeries(name);
+        chartData.forEach((d) => {
+          ctx.beginPath();
+          ctx.arc(x(d.year), isRatio ? yRatio(d[name]) : y(d[name]), name === "北陸三県計" || name === "北陸三県計_割合" ? 3.4 : 2.8, 0, Math.PI * 2);
+          ctx.fill();
+        });
+      }
+    };
+
+    const drawPie = () => {
+      const rect = pieWrap.getBoundingClientRect();
+      const dpr = window.devicePixelRatio || 1;
+      pieCanvas.width = Math.round(rect.width * dpr);
+      pieCanvas.height = Math.round(rect.height * dpr);
+      pieCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+      const width = rect.width;
+      const height = rect.height;
+      pieCtx.clearRect(0, 0, width, height);
+      pieCtx.fillStyle = "#fff";
+      pieCtx.fillRect(0, 0, width, height);
+      if (!pieSlices.length) return;
+
+      const radius = Math.min(width, height) * 0.36;
+      const cx = width / 2;
+      const cy = height / 2;
+      let angle = -Math.PI / 2;
+      for (const slice of pieSlices) {
+        const next = angle + (slice.value / slice.total) * Math.PI * 2;
+        slice.startAngle = angle;
+        slice.endAngle = next;
+        slice.cx = cx;
+        slice.cy = cy;
+        slice.radius = radius;
+        pieCtx.beginPath();
+        pieCtx.moveTo(cx, cy);
+        pieCtx.arc(cx, cy, radius, angle, next);
+        pieCtx.closePath();
+        pieCtx.fillStyle = slice.color;
+        pieCtx.fill();
+        pieCtx.strokeStyle = "rgba(255, 255, 255, 0.85)";
+        pieCtx.lineWidth = 1;
+        pieCtx.stroke();
+        angle = next;
+      }
+
+      pieCtx.font = "700 13px system-ui, sans-serif";
+      pieCtx.textAlign = "center";
+      pieCtx.textBaseline = "middle";
+      for (const slice of pieSlices) {
+        if (slice.percent < 5) continue;
+        const mid = (slice.startAngle + slice.endAngle) / 2;
+        const labelRadius = radius * 0.64;
+        const lx = cx + Math.cos(mid) * labelRadius;
+        const ly = cy + Math.sin(mid) * labelRadius;
+        pieCtx.lineWidth = 4;
+        pieCtx.strokeStyle = "rgba(255, 255, 255, 0.82)";
+        pieCtx.strokeText(slice.name, lx, ly);
+        pieCtx.fillStyle = "#1f2933";
+        pieCtx.fillText(slice.name, lx, ly);
+      }
+
+    };
+
+    const drawShare = () => {
+      if (!shareData) return;
+      const rect = shareWrap.getBoundingClientRect();
+      const dpr = window.devicePixelRatio || 1;
+      shareCanvas.width = Math.round(rect.width * dpr);
+      shareCanvas.height = Math.round(rect.height * dpr);
+      shareCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+      const width = rect.width;
+      const height = rect.height;
+      const pad = {
+        top: 28,
+        right: width < 720 ? 18 : 30,
+        bottom: width < 720 ? 54 : 44,
+        left: width < 720 ? 54 : 68,
+      };
+      const plotW = width - pad.left - pad.right;
+      const plotH = height - pad.top - pad.bottom;
+      const years = shareData.map((d) => d.year);
+      const minYear = years[0];
+      const maxYear = years[years.length - 1];
+      const x = (year) => pad.left + ((year - minYear) / (maxYear - minYear)) * plotW;
+      const y = (value) => pad.top + plotH - (value / 100) * plotH;
+
+      shareCtx.clearRect(0, 0, width, height);
+      shareCtx.fillStyle = "#fff";
+      shareCtx.fillRect(0, 0, width, height);
+      shareCtx.font = "12px system-ui, sans-serif";
+      shareCtx.textBaseline = "middle";
+
+      shareCtx.strokeStyle = "#e6e7e1";
+      shareCtx.lineWidth = 1;
+      shareCtx.fillStyle = "#65727f";
+      shareCtx.textAlign = "right";
+      const gridCount = 5;
+      for (let i = 0; i <= gridCount; i++) {
+        const value = (100 / gridCount) * i;
+        const gy = y(value);
+        shareCtx.beginPath();
+        shareCtx.moveTo(pad.left, gy);
+        shareCtx.lineTo(width - pad.right, gy);
+        shareCtx.stroke();
+        shareCtx.fillText(formatPercent(value), pad.left - 9, gy);
+      }
+
+      shareCtx.textAlign = "center";
+      shareCtx.textBaseline = "top";
+      for (let i = 0; i < years.length; i++) {
+        const tx = x(years[i]);
+        shareCtx.strokeStyle = "#eceee8";
+        shareCtx.beginPath();
+        shareCtx.moveTo(tx, pad.top);
+        shareCtx.lineTo(tx, pad.top + plotH);
+        shareCtx.stroke();
+        shareCtx.fillStyle = "#65727f";
+        shareCtx.fillText(String(years[i]), tx, pad.top + plotH + 12);
+      }
+
+      shareCtx.strokeStyle = "#aab0aa";
+      shareCtx.beginPath();
+      shareCtx.moveTo(pad.left, pad.top);
+      shareCtx.lineTo(pad.left, pad.top + plotH);
+      shareCtx.lineTo(width - pad.right, pad.top + plotH);
+      shareCtx.stroke();
+
+      sharePointsByYear = shareData.map((d) => ({ year: d.year, x: x(d.year), values: d }));
+      const lowerByYear = new Map(shareData.map((d) => [d.year, 0]));
+      shareLayers.forEach((name, layerIndex) => {
+        const color = colorForShareLayer(name);
+        const topPoints = [];
+        const bottomPoints = [];
+        for (const d of shareData) {
+          const lower = lowerByYear.get(d.year);
+          const upper = Math.min(100, lower + d[name]);
+          topPoints.push({ x: x(d.year), y: y(upper) });
+          bottomPoints.push({ x: x(d.year), y: y(lower) });
+          lowerByYear.set(d.year, upper);
+        }
+
+        shareCtx.fillStyle = color;
+        shareCtx.globalAlpha = 0.86;
+        shareCtx.beginPath();
+        topPoints.forEach((point, i) => {
+          if (i === 0) shareCtx.moveTo(point.x, point.y);
+          else shareCtx.lineTo(point.x, point.y);
+        });
+        bottomPoints.slice().reverse().forEach((point) => shareCtx.lineTo(point.x, point.y));
+        shareCtx.closePath();
+        shareCtx.fill();
+        shareCtx.globalAlpha = 1;
+
+        shareCtx.strokeStyle = "rgba(255, 255, 255, 0.72)";
+        shareCtx.lineWidth = 1;
+        shareCtx.beginPath();
+        topPoints.forEach((point, i) => {
+          if (i === 0) shareCtx.moveTo(point.x, point.y);
+          else shareCtx.lineTo(point.x, point.y);
+        });
+        shareCtx.stroke();
+      });
+    };
+
+    const positionTooltip = (tip, rect, x, pointerY) => {
+      const margin = 8;
+      const tipW = tip.offsetWidth;
+      const tipH = tip.offsetHeight;
+      const left = Math.min(Math.max(x - tipW / 2, margin), rect.width - tipW - margin);
+      const above = pointerY - tipH - 14;
+      const below = pointerY + 14;
+      const top = above >= margin ? above : Math.min(below, rect.height - tipH - margin);
+      tip.style.left = `${left}px`;
+      tip.style.top = `${Math.max(margin, top)}px`;
+    };
+
+    const showTooltip = (event) => {
+      if (!pointsByYear.length) return;
+      const rect = canvas.getBoundingClientRect();
+      const mx = event.clientX - rect.left;
+      const nearest = pointsByYear.reduce((best, point) => {
+        const dist = Math.abs(point.x - mx);
+        return dist < best.dist ? { point, dist } : best;
+      }, { point: pointsByYear[0], dist: Infinity }).point;
+      const rows = allSeriesNames().filter((name) => visibleSeries[name]).map((name) => `
+        <div class="tooltip-row"><span>${name.endsWith("_割合") ? `${name.replace("_割合", "")} 割合` : name}</span><strong>${name.endsWith("_割合") ? formatPercent(nearest.values[name]) : formatGuests(nearest.values[name])}</strong></div>
+      `).join("");
+      tooltip.innerHTML = `<div class="tooltip-year">${nearest.year}年 ${nationalitySelect.value}</div>${rows}`;
+      tooltip.classList.add("visible");
+      positionTooltip(tooltip, rect, nearest.x, event.clientY - rect.top);
+    };
+
+    const showPieTooltip = (event) => {
+      if (!pieSlices.length) return;
+      const rect = pieCanvas.getBoundingClientRect();
+      const mx = event.clientX - rect.left;
+      const my = event.clientY - rect.top;
+      const dx = mx - pieSlices[0].cx;
+      const dy = my - pieSlices[0].cy;
+      const distance = Math.hypot(dx, dy);
+      if (distance > pieSlices[0].radius) {
+        pieTooltip.classList.remove("visible");
+        return;
+      }
+      let angle = Math.atan2(dy, dx);
+      if (angle < -Math.PI / 2) angle += Math.PI * 2;
+      const slice = pieSlices.find((d) => angle >= d.startAngle && angle < d.endAngle) || pieSlices.at(-1);
+      pieTooltip.innerHTML = `
+        <div class="tooltip-year">${pieYearSelect.value}年 ${pieAreaSelect.value}</div>
+        <div class="tooltip-row">
+          <span style="color:${slice.color}"><i class="tooltip-swatch"></i>${slice.name}</span>
+          <strong>${formatPercent(slice.percent)}</strong>
+        </div>
+        <div class="tooltip-row"><span>人泊</span><strong>${formatGuests(slice.value)}</strong></div>
+      `;
+      pieTooltip.classList.add("visible");
+      positionTooltip(pieTooltip, rect, mx, my);
+    };
+
+    const showShareTooltip = (event) => {
+      if (!sharePointsByYear.length) return;
+      const rect = shareCanvas.getBoundingClientRect();
+      const mx = event.clientX - rect.left;
+      const nearest = sharePointsByYear.reduce((best, point) => {
+        const dist = Math.abs(point.x - mx);
+        return dist < best.dist ? { point, dist } : best;
+      }, { point: sharePointsByYear[0], dist: Infinity }).point;
+      const rows = shareLayers.slice().reverse()
+        .map((name) => `
+          <div class="tooltip-row">
+            <span style="color:${colorForShareLayer(name)}"><i class="tooltip-swatch"></i>${name}</span>
+            <strong>${formatPercent(nearest.values[name])}</strong>
+          </div>
+        `).join("");
+      shareTooltip.innerHTML = `<div class="tooltip-year">${nearest.year}年 ${shareAreaSelect.value}</div>${rows}`;
+      shareTooltip.classList.add("visible");
+      positionTooltip(shareTooltip, rect, nearest.x, event.clientY - rect.top);
+    };
+
+    canvas.addEventListener("pointermove", showTooltip);
+    canvas.addEventListener("pointerleave", () => tooltip.classList.remove("visible"));
+    pieCanvas.addEventListener("pointermove", showPieTooltip);
+    pieCanvas.addEventListener("pointerleave", () => pieTooltip.classList.remove("visible"));
+    shareCanvas.addEventListener("pointermove", showShareTooltip);
+    shareCanvas.addEventListener("pointerleave", () => shareTooltip.classList.remove("visible"));
+    window.addEventListener("resize", () => {
+      drawPie();
+      draw();
+      drawShare();
+    });
+    nationalitySelect.addEventListener("change", updateChartData);
+    pieYearSelect.addEventListener("change", updatePieData);
+    pieAreaSelect.addEventListener("change", updatePieData);
+    shareAreaSelect.addEventListener("change", updateShareChartData);
+
+    try {
+      const csv = await CSV.fetchUtf8("e9-4_foreign_guest_nights.csv");
+      rawRows = CSV.toJSON(csv);
+      const header = csv[0];
+      nationalities = header
+        .filter((name) => name.startsWith("富山_"))
+        .map((name) => name.replace("富山_", ""));
+      makeYearOptions();
+      makeNationalityOptions();
+      makeLegend();
+      updatePieData();
+      updateChartData();
+      updateShareChartData();
+      status.textContent = `${chartData[0].year}-${chartData.at(-1).year}年`;
+    } catch (e) {
+      console.error(e);
+      status.textContent = "CSVの読み込みに失敗しました";
+    }
+  </script>
+</body>
+</html>
