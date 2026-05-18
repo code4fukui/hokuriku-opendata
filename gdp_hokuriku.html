@@ -1,0 +1,524 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>北陸3県 名目県内総生産</title>
+  <style>
+    :root {
+      color-scheme: light;
+      --bg: #f7f7f4;
+      --ink: #1f2933;
+      --muted: #65727f;
+      --line: #d7d9d3;
+      --panel: #ffffff;
+      --toyama: #0f7b8f;
+      --ishikawa: #c44d58;
+      --fukui: #4d7c28;
+      --total: #33363d;
+      --national: #8561a9;
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    body {
+      margin: 0;
+      min-height: 100vh;
+      background: var(--bg);
+      color: var(--ink);
+      font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      letter-spacing: 0;
+    }
+
+    main {
+      width: min(1120px, calc(100vw - 32px));
+      margin: 0 auto;
+      padding: 28px 0 34px;
+    }
+
+    header {
+      display: flex;
+      align-items: end;
+      justify-content: space-between;
+      gap: 16px;
+      margin-bottom: 18px;
+    }
+
+    h1 {
+      margin: 0;
+      font-size: clamp(22px, 3vw, 34px);
+      line-height: 1.2;
+      font-weight: 760;
+    }
+
+    .meta {
+      margin: 8px 0 0;
+      color: var(--muted);
+      font-size: 14px;
+    }
+
+    .source {
+      margin: 6px 0 0;
+      color: var(--muted);
+      font-size: 13px;
+    }
+
+    .source a {
+      color: var(--toyama);
+      text-decoration: underline;
+      text-underline-offset: 2px;
+    }
+
+    .status {
+      color: var(--muted);
+      font-size: 13px;
+      white-space: nowrap;
+    }
+
+    .controls {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      margin: 0 0 14px;
+      color: var(--ink);
+      font-size: 14px;
+    }
+
+    select {
+      min-width: 160px;
+      height: 36px;
+      padding: 0 34px 0 12px;
+      border: 1px solid var(--line);
+      border-radius: 6px;
+      background: #fff;
+      color: var(--ink);
+      font: inherit;
+    }
+
+    .chart-wrap {
+      position: relative;
+      height: min(68vh, 620px);
+      min-height: 420px;
+      background: var(--panel);
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      overflow: hidden;
+    }
+
+    canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+    }
+
+    .legend {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px 18px;
+      align-items: center;
+      margin-top: 14px;
+      font-size: 14px;
+      color: var(--ink);
+    }
+
+    .legend-item {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      min-height: 22px;
+      cursor: pointer;
+      user-select: none;
+    }
+
+    .legend-item input {
+      accent-color: currentColor;
+      margin: 0;
+    }
+
+    .swatch {
+      width: 22px;
+      height: 3px;
+      border-radius: 2px;
+      background: currentColor;
+    }
+
+    .tooltip {
+      position: absolute;
+      min-width: 170px;
+      padding: 10px 12px;
+      background: rgba(255, 255, 255, 0.96);
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      box-shadow: 0 12px 30px rgba(31, 41, 51, 0.16);
+      pointer-events: none;
+      transform: translate(-50%, calc(-100% - 14px));
+      opacity: 0;
+      transition: opacity 120ms ease;
+      font-size: 13px;
+    }
+
+    .tooltip.visible {
+      opacity: 1;
+    }
+
+    .tooltip-year {
+      font-weight: 700;
+      margin-bottom: 5px;
+    }
+
+    .tooltip-row {
+      display: flex;
+      justify-content: space-between;
+      gap: 16px;
+      line-height: 1.7;
+    }
+
+    .tooltip-row span:first-child {
+      color: var(--muted);
+    }
+
+    @media (max-width: 640px) {
+      main {
+        width: min(100vw - 20px, 1120px);
+        padding-top: 18px;
+      }
+
+      header {
+        display: block;
+      }
+
+      .status {
+        display: block;
+        margin-top: 8px;
+        white-space: normal;
+      }
+
+      .controls {
+        align-items: stretch;
+        flex-direction: column;
+        gap: 6px;
+      }
+
+      select {
+        width: 100%;
+      }
+
+      .chart-wrap {
+        height: 70vh;
+        min-height: 420px;
+      }
+    }
+  </style>
+</head>
+<body>
+  <main>
+    <header>
+      <div>
+        <h1>北陸3県 名目県内総生産</h1>
+        <p class="meta">年度別。左軸は円、右軸は3県合計の全県に対する比率。</p>
+        <p class="source">データ出典: <a href="https://hokurikudata.cloudfree.jp/2025/12/09/%ef%bc%91%ef%bc%8d%ef%bc%91%ef%bc%8e%e5%8c%97%e9%99%b8%e4%b8%89%e7%9c%8c%e7%9c%8c%e5%86%85%e7%b7%8f%e7%94%9f%e7%94%a3%e3%81%ae%e6%8e%a8%e7%a7%bb%ef%bc%88%e5%90%8d%e7%9b%ae%e3%80%81%e5%ae%9f%e8%b3%aa/" target="_blank" rel="noopener">北陸三県県内総生産の推移</a></p>
+      </div>
+      <span id="status" class="status">読み込み中</span>
+    </header>
+
+    <div class="controls">
+      <label for="metric">表示項目</label>
+      <select id="metric">
+        <option value="総生産">総生産</option>
+        <option value="一次産業">一次産業</option>
+        <option value="二次産業">二次産業</option>
+        <option value="製造業">製造業</option>
+        <option value="三次産業">三次産業</option>
+      </select>
+    </div>
+
+    <section class="chart-wrap" aria-label="北陸3県の名目県内総生産 折れ線グラフ">
+      <canvas id="chart"></canvas>
+      <div id="tooltip" class="tooltip"></div>
+    </section>
+
+    <div id="legend" class="legend"></div>
+  </main>
+
+  <script type="module">
+    import { CSV } from "https://js.sabae.cc/CSV.js";
+
+    const yenPerUnit = 1_000_000_000;
+    const colors = {
+      "富山": getComputedStyle(document.documentElement).getPropertyValue("--toyama").trim(),
+      "石川": getComputedStyle(document.documentElement).getPropertyValue("--ishikawa").trim(),
+      "福井": getComputedStyle(document.documentElement).getPropertyValue("--fukui").trim(),
+      "3県合計": getComputedStyle(document.documentElement).getPropertyValue("--total").trim(),
+      "3県比率": getComputedStyle(document.documentElement).getPropertyValue("--national").trim(),
+    };
+    const axisBySeries = {
+      "富山": "left",
+      "石川": "left",
+      "福井": "left",
+      "3県合計": "left",
+      "3県比率": "right",
+    };
+    const canvas = document.getElementById("chart");
+    const ctx = canvas.getContext("2d");
+    const tooltip = document.getElementById("tooltip");
+    const status = document.getElementById("status");
+    const legend = document.getElementById("legend");
+    const metricSelect = document.getElementById("metric");
+    const wrap = canvas.parentElement;
+    let rawRows = [];
+    let chartData = null;
+    let pointsByYear = [];
+    const visibleSeries = {
+      "富山": true,
+      "石川": true,
+      "福井": true,
+      "3県合計": true,
+      "3県比率": true,
+    };
+
+    const formatYen = (value) => {
+      if (value >= 1_000_000_000_000) {
+        return `${(value / 1_000_000_000_000).toLocaleString("ja-JP", { maximumFractionDigits: 2 })}兆円`;
+      }
+      return `${(value / 100_000_000).toLocaleString("ja-JP", { maximumFractionDigits: 1 })}億円`;
+    };
+
+    const formatPercent = (value) => {
+      return `${value.toLocaleString("ja-JP", { maximumFractionDigits: 2 })}%`;
+    };
+
+    const niceMax = (value) => {
+      const magnitude = 10 ** Math.floor(Math.log10(value));
+      const scaled = value / magnitude;
+      const step = scaled <= 2 ? 2 : scaled <= 5 ? 5 : 10;
+      return step * magnitude;
+    };
+
+    const valueFor = (row, metric, area) => {
+      const key = metric === "総生産" ? (area === "全県" ? "全県計" : area) : `${metric}_${area}`;
+      return Number(row[key]) * yenPerUnit;
+    };
+
+    const ratioFor = (row, metric) => {
+      const toyama = metric === "総生産" ? Number(row["富山"]) : Number(row[`${metric}_富山`]);
+      const ishikawa = metric === "総生産" ? Number(row["石川"]) : Number(row[`${metric}_石川`]);
+      const fukui = metric === "総生産" ? Number(row["福井"]) : Number(row[`${metric}_福井`]);
+      const national = metric === "総生産" ? Number(row["全県計"]) : Number(row[`${metric}_全県`]);
+      return (toyama + ishikawa + fukui) / national * 100;
+    };
+
+    const updateChartData = () => {
+      const metric = metricSelect.value;
+      chartData = rawRows.map((row) => {
+        const toyama = valueFor(row, metric, "富山");
+        const ishikawa = valueFor(row, metric, "石川");
+        const fukui = valueFor(row, metric, "福井");
+        const ratio = ratioFor(row, metric);
+        return {
+          year: Number(row["年度"]),
+          "富山": toyama,
+          "石川": ishikawa,
+          "福井": fukui,
+          "3県合計": toyama + ishikawa + fukui,
+          "3県比率": ratio,
+        };
+      });
+      draw();
+      tooltip.classList.remove("visible");
+    };
+
+    const makeLegend = () => {
+      legend.replaceChildren();
+      for (const name of Object.keys(colors)) {
+        const item = document.createElement("label");
+        item.className = "legend-item";
+        item.style.color = colors[name];
+        const checkbox = document.createElement("input");
+        checkbox.type = "checkbox";
+        checkbox.checked = visibleSeries[name];
+        checkbox.addEventListener("change", () => {
+          const selectedCount = Object.values(visibleSeries).filter(Boolean).length;
+          if (!checkbox.checked && selectedCount === 1) {
+            checkbox.checked = true;
+            return;
+          }
+          visibleSeries[name] = checkbox.checked;
+          draw();
+          tooltip.classList.remove("visible");
+        });
+        const swatch = document.createElement("span");
+        swatch.className = "swatch";
+        const label = document.createElement("span");
+        label.textContent = name;
+        item.append(checkbox, swatch, label);
+        legend.append(item);
+      }
+    };
+
+    const draw = () => {
+      if (!chartData) return;
+      const rect = wrap.getBoundingClientRect();
+      const dpr = window.devicePixelRatio || 1;
+      canvas.width = Math.round(rect.width * dpr);
+      canvas.height = Math.round(rect.height * dpr);
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+      const width = rect.width;
+      const height = rect.height;
+      const pad = {
+        top: 28,
+        right: width < 720 ? 58 : 82,
+        bottom: width < 720 ? 54 : 44,
+        left: width < 720 ? 58 : 78,
+      };
+      const plotW = width - pad.left - pad.right;
+      const plotH = height - pad.top - pad.bottom;
+      const years = chartData.map((d) => d.year);
+      const seriesNames = Object.keys(colors).filter((name) => visibleSeries[name]);
+      const leftSeries = seriesNames.filter((name) => axisBySeries[name] === "left");
+      const rightSeries = seriesNames.filter((name) => axisBySeries[name] === "right");
+      const leftMax = leftSeries.length ? niceMax(Math.max(...chartData.flatMap((d) => leftSeries.map((name) => d[name])))) : null;
+      const rightMax = rightSeries.length ? niceMax(Math.max(...chartData.flatMap((d) => rightSeries.map((name) => d[name])))) : null;
+      const minYear = years[0];
+      const maxYear = years[years.length - 1];
+      const x = (year) => pad.left + ((year - minYear) / (maxYear - minYear)) * plotW;
+      const yLeft = (value) => pad.top + plotH - (value / leftMax) * plotH;
+      const yRight = (value) => pad.top + plotH - (value / rightMax) * plotH;
+      const yFor = (name, value) => axisBySeries[name] === "right" ? yRight(value) : yLeft(value);
+
+      ctx.clearRect(0, 0, width, height);
+      ctx.fillStyle = "#fff";
+      ctx.fillRect(0, 0, width, height);
+      ctx.font = "12px system-ui, sans-serif";
+      ctx.textBaseline = "middle";
+
+      ctx.strokeStyle = "#e6e7e1";
+      ctx.lineWidth = 1;
+      const gridCount = 5;
+      if (leftMax) {
+        ctx.fillStyle = "#65727f";
+        ctx.textAlign = "right";
+        for (let i = 0; i <= gridCount; i++) {
+          const value = (leftMax / gridCount) * i;
+          const gy = yLeft(value);
+          ctx.beginPath();
+          ctx.moveTo(pad.left, gy);
+          ctx.lineTo(width - pad.right, gy);
+          ctx.stroke();
+          ctx.fillText(formatYen(value), pad.left - 9, gy);
+        }
+      }
+      if (rightMax) {
+        ctx.fillStyle = colors["3県比率"];
+        ctx.textAlign = "left";
+        for (let i = 0; i <= gridCount; i++) {
+          const value = (rightMax / gridCount) * i;
+          const gy = yRight(value);
+          if (!leftMax) {
+            ctx.beginPath();
+            ctx.moveTo(pad.left, gy);
+            ctx.lineTo(width - pad.right, gy);
+            ctx.stroke();
+          }
+          ctx.fillText(formatPercent(value), width - pad.right + 9, gy);
+        }
+      }
+      if (!leftMax && rightMax) {
+        ctx.strokeStyle = "#e6e7e1";
+        for (let i = 0; i <= gridCount; i++) {
+          const value = (rightMax / gridCount) * i;
+          const gy = yRight(value);
+          ctx.beginPath();
+          ctx.moveTo(pad.left, gy);
+          ctx.lineTo(width - pad.right, gy);
+          ctx.stroke();
+        }
+      } else if (!leftMax && !rightMax) {
+        ctx.beginPath();
+        ctx.moveTo(pad.left, pad.top + plotH);
+        ctx.lineTo(width - pad.right, pad.top + plotH);
+        ctx.stroke();
+      }
+
+      const xTickCount = width < 640 ? 5 : 10;
+      ctx.textAlign = "center";
+      ctx.textBaseline = "top";
+      for (let i = 0; i < years.length; i++) {
+        if (i !== 0 && i !== years.length - 1 && i % Math.ceil(years.length / xTickCount) !== 0) continue;
+        const tx = x(years[i]);
+        ctx.strokeStyle = "#eceee8";
+        ctx.beginPath();
+        ctx.moveTo(tx, pad.top);
+        ctx.lineTo(tx, pad.top + plotH);
+        ctx.stroke();
+        ctx.fillStyle = "#65727f";
+        ctx.fillText(String(years[i]), tx, pad.top + plotH + 12);
+      }
+
+      ctx.strokeStyle = "#aab0aa";
+      ctx.beginPath();
+      ctx.moveTo(pad.left, pad.top);
+      ctx.lineTo(pad.left, pad.top + plotH);
+      ctx.lineTo(width - pad.right, pad.top + plotH);
+      ctx.lineTo(width - pad.right, pad.top);
+      ctx.stroke();
+
+      pointsByYear = chartData.map((d) => ({ year: d.year, x: x(d.year), values: d }));
+      for (const name of seriesNames) {
+        ctx.strokeStyle = colors[name];
+        ctx.lineWidth = name === "3県合計" ? 3 : 2.2;
+        ctx.beginPath();
+        chartData.forEach((d, i) => {
+          const px = x(d.year);
+          const py = yFor(name, d[name]);
+          if (i === 0) ctx.moveTo(px, py);
+          else ctx.lineTo(px, py);
+        });
+        ctx.stroke();
+
+        ctx.fillStyle = colors[name];
+        chartData.forEach((d) => {
+          ctx.beginPath();
+          ctx.arc(x(d.year), yFor(name, d[name]), name === "3県合計" || name === "3県比率" ? 3.4 : 2.8, 0, Math.PI * 2);
+          ctx.fill();
+        });
+      }
+    };
+
+    const showTooltip = (event) => {
+      if (!pointsByYear.length) return;
+      const rect = canvas.getBoundingClientRect();
+      const mx = event.clientX - rect.left;
+      const nearest = pointsByYear.reduce((best, point) => {
+        const dist = Math.abs(point.x - mx);
+        return dist < best.dist ? { point, dist } : best;
+      }, { point: pointsByYear[0], dist: Infinity }).point;
+      const rows = Object.keys(colors).filter((name) => visibleSeries[name]).map((name) => `
+        <div class="tooltip-row"><span>${name}</span><strong>${axisBySeries[name] === "right" ? formatPercent(nearest.values[name]) : formatYen(nearest.values[name])}</strong></div>
+      `).join("");
+      tooltip.innerHTML = `<div class="tooltip-year">${nearest.year}年度</div>${rows}`;
+      tooltip.style.left = `${nearest.x}px`;
+      tooltip.style.top = `${Math.max(80, event.clientY - rect.top)}px`;
+      tooltip.classList.add("visible");
+    };
+
+    canvas.addEventListener("pointermove", showTooltip);
+    canvas.addEventListener("pointerleave", () => tooltip.classList.remove("visible"));
+    window.addEventListener("resize", draw);
+    metricSelect.addEventListener("change", updateChartData);
+
+    try {
+      const csv = await CSV.fetchUtf8("e1-1_nominal_gdp_hokuriku.csv");
+      rawRows = CSV.toJSON(csv);
+      makeLegend();
+      updateChartData();
+      status.textContent = `${chartData[0].year}-${chartData.at(-1).year}年度`;
+    } catch (e) {
+      console.error(e);
+      status.textContent = "CSVの読み込みに失敗しました";
+    }
+  </script>
+</body>
+</html>
