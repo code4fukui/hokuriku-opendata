@@ -387,6 +387,7 @@
     let shareData = null;
     let sharePointsByYear = [];
     let shareLayers = [];
+    let highlightedShareLayer = null;
     const visibleShareLayers = {};
     let pieSlices = [];
     let changeData = [];
@@ -530,6 +531,16 @@
           makeShareLegend();
           drawShare();
           shareTooltip.classList.remove("visible");
+        });
+        item.addEventListener("pointerenter", () => {
+          if (!visibleShareLayers[name]) return;
+          highlightedShareLayer = name;
+          drawShare();
+        });
+        item.addEventListener("pointerleave", () => {
+          if (highlightedShareLayer !== name) return;
+          highlightedShareLayer = null;
+          drawShare();
         });
         const swatch = document.createElement("span");
         swatch.className = "swatch";
@@ -990,9 +1001,11 @@
       if (!isStacked) {
         activeLayers.forEach((name) => {
           const color = colorForShareLayer(name);
+          const isHighlighted = highlightedShareLayer === name;
+          const isDimmed = highlightedShareLayer && !isHighlighted;
           shareCtx.strokeStyle = color;
-          shareCtx.lineWidth = name === "未分類" ? 2 : 2.4;
-          shareCtx.globalAlpha = name === "未分類" ? 0.9 : 1;
+          shareCtx.lineWidth = isHighlighted ? 4.2 : name === "未分類" ? 2 : 2.4;
+          shareCtx.globalAlpha = isDimmed ? 0.16 : name === "未分類" ? 0.9 : 1;
           shareCtx.beginPath();
           shareData.forEach((d, i) => {
             const px = x(d.year);
@@ -1015,6 +1028,8 @@
       const lowerByYear = new Map(shareData.map((d) => [d.year, 0]));
       activeLayers.forEach((name) => {
         const color = colorForShareLayer(name);
+        const isHighlighted = highlightedShareLayer === name;
+        const isDimmed = highlightedShareLayer && !isHighlighted;
         const topPoints = [];
         const bottomPoints = [];
         for (const d of shareData) {
@@ -1026,7 +1041,7 @@
         }
 
         shareCtx.fillStyle = color;
-        shareCtx.globalAlpha = 0.86;
+        shareCtx.globalAlpha = isDimmed ? 0.18 : isHighlighted ? 0.95 : 0.86;
         shareCtx.beginPath();
         topPoints.forEach((point, i) => {
           if (i === 0) shareCtx.moveTo(point.x, point.y);
@@ -1037,8 +1052,8 @@
         shareCtx.fill();
         shareCtx.globalAlpha = 1;
 
-        shareCtx.strokeStyle = "rgba(255, 255, 255, 0.72)";
-        shareCtx.lineWidth = 1;
+        shareCtx.strokeStyle = isHighlighted ? color : "rgba(255, 255, 255, 0.72)";
+        shareCtx.lineWidth = isHighlighted ? 2.4 : 1;
         shareCtx.beginPath();
         topPoints.forEach((point, i) => {
           if (i === 0) shareCtx.moveTo(point.x, point.y);
