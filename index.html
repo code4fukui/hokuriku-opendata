@@ -1,0 +1,149 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>北陸オープンデータ アプリ</title>
+  <style>
+    :root {
+      color-scheme: light;
+      --bg: #f7f7f4;
+      --ink: #1f2933;
+      --muted: #65727f;
+      --line: #d7d9d3;
+      --panel: #ffffff;
+      --accent: #0f7b8f;
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    body {
+      margin: 0;
+      min-height: 100vh;
+      background: var(--bg);
+      color: var(--ink);
+      font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      letter-spacing: 0;
+    }
+
+    main {
+      width: min(960px, calc(100vw - 32px));
+      margin: 0 auto;
+      padding: 34px 0 42px;
+    }
+
+    header {
+      margin-bottom: 24px;
+    }
+
+    h1 {
+      margin: 0;
+      font-size: clamp(26px, 4vw, 40px);
+      line-height: 1.18;
+    }
+
+    .lead {
+      margin: 10px 0 0;
+      color: var(--muted);
+      font-size: 15px;
+    }
+
+    .apps {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 16px;
+    }
+
+    .app {
+      display: flex;
+      min-height: 190px;
+      flex-direction: column;
+      justify-content: space-between;
+      padding: 20px;
+      background: var(--panel);
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      text-decoration: none;
+      color: inherit;
+    }
+
+    .app:hover {
+      border-color: var(--accent);
+    }
+
+    h2 {
+      margin: 0;
+      font-size: 21px;
+      line-height: 1.35;
+    }
+
+    .desc {
+      margin: 10px 0 0;
+      color: var(--muted);
+      font-size: 14px;
+      line-height: 1.7;
+    }
+
+    .open {
+      margin-top: 18px;
+      color: var(--accent);
+      font-weight: 700;
+      font-size: 14px;
+    }
+
+    footer {
+      margin-top: 26px;
+      color: var(--muted);
+      font-size: 13px;
+    }
+
+    footer a {
+      color: var(--accent);
+      text-underline-offset: 2px;
+    }
+
+    @media (max-width: 720px) {
+      main {
+        width: min(100vw - 20px, 960px);
+        padding-top: 22px;
+      }
+
+      .apps {
+        grid-template-columns: 1fr;
+      }
+    }
+  </style>
+</head>
+<body>
+  <main>
+    <header>
+      <h1>北陸オープンデータ アプリ</h1>
+      <p class="lead">北陸3県に関する加工データを可視化するWebアプリ一覧です。</p>
+    </header>
+
+    <section class="apps" aria-label="アプリ一覧">
+      <a class="app" href="foreign_guest_nights.html">
+        <div>
+          <h2>北陸3県 国籍別外国人延べ宿泊者数</h2>
+          <p class="desc">年別・地域別・国籍別に、訪日外国人宿泊者数と構成比を表示します。</p>
+        </div>
+        <span class="open">アプリを開く</span>
+      </a>
+
+      <a class="app" href="gdp_hokuriku.html">
+        <div>
+          <h2>北陸3県 名目県内総生産</h2>
+          <p class="desc">総生産と産業別の推移、3県合計の全県比率を表示します。</p>
+        </div>
+        <span class="open">アプリを開く</span>
+      </a>
+    </section>
+
+    <footer>
+      データ出典: <a href="https://hokurikudata.cloudfree.jp/" target="_blank" rel="noopener">データでみる北陸</a>
+    </footer>
+  </main>
+</body>
+</html>
