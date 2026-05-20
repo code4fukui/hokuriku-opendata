@@ -307,6 +307,28 @@
 
       <div id="share-legend" class="legend"></div>
     </section>
+
+    <section class="chart-section">
+      <h2 class="section-title">北陸3県 国籍別外国人延べ宿泊者数 国籍別増減率</h2>
+      <div class="controls">
+        <label for="change-year">年</label>
+        <select id="change-year"></select>
+        <label for="change-area">地域</label>
+        <select id="change-area">
+          <option value="北陸三県計">北陸三県計</option>
+          <option value="富山">富山</option>
+          <option value="石川">石川</option>
+          <option value="福井">福井</option>
+        </select>
+      </div>
+
+      <section class="chart-wrap" aria-label="選択地域の国籍別外国人延べ宿泊者数 前年比増減率 横棒グラフ">
+        <canvas id="change-chart"></canvas>
+        <div id="change-tooltip" class="tooltip"></div>
+      </section>
+
+      <div id="change-legend" class="legend"></div>
+    </section>
   </main>
 
   <script type="module">
@@ -336,9 +358,16 @@
     const pieLegend = document.getElementById("pie-legend");
     const pieYearSelect = document.getElementById("pie-year");
     const pieAreaSelect = document.getElementById("pie-area");
+    const changeCanvas = document.getElementById("change-chart");
+    const changeCtx = changeCanvas.getContext("2d");
+    const changeTooltip = document.getElementById("change-tooltip");
+    const changeLegend = document.getElementById("change-legend");
+    const changeYearSelect = document.getElementById("change-year");
+    const changeAreaSelect = document.getElementById("change-area");
     const wrap = canvas.parentElement;
     const shareWrap = shareCanvas.parentElement;
     const pieWrap = pieCanvas.parentElement;
+    const changeWrap = changeCanvas.parentElement;
     let rawRows = [];
     let nationalities = [];
     let chartData = null;
@@ -347,6 +376,9 @@
     let sharePointsByYear = [];
     let shareLayers = [];
     let pieSlices = [];
+    let changeData = [];
+    let changeBars = [];
+    let changeLayers = [];
     const nationalityColors = [
       "#0f7b8f", "#c44d58", "#4d7c28", "#8561a9", "#d38b28", "#2f5d9b",
       "#a05a2c", "#6a7f2a", "#a33f7a", "#267a5f", "#575e66", "#c85f33",
@@ -379,6 +411,11 @@
       return `${value.toLocaleString("ja-JP", { maximumFractionDigits: 1 })}%`;
     };
 
+    const formatSignedPercent = (value) => {
+      const sign = value > 0 ? "+" : "";
+      return `${sign}${value.toLocaleString("ja-JP", { maximumFractionDigits: 1 })}%`;
+    };
+
     const niceMax = (value) => {
       if (value <= 0) return 1;
       const magnitude = 10 ** Math.floor(Math.log10(value));
@@ -399,13 +436,21 @@
 
     const makeYearOptions = () => {
       pieYearSelect.replaceChildren();
+      changeYearSelect.replaceChildren();
       for (const row of rawRows) {
         const option = document.createElement("option");
         option.value = row["年"];
         option.textContent = `${row["年"]}年`;
         pieYearSelect.append(option);
+        if (rawRows.indexOf(row) > 0) {
+          const changeOption = document.createElement("option");
+          changeOption.value = row["年"];
+          changeOption.textContent = `${row["年"]}年`;
+          changeYearSelect.append(changeOption);
+        }
       }
       pieYearSelect.value = rawRows.at(-1)["年"];
+      changeYearSelect.value = rawRows.at(-1)["年"];
     };
 
     const makeLegend = () => {
@@ -458,6 +503,15 @@
         item.append(swatch, label);
         shareLegend.append(item);
       }
+    };
+
+    const colorForChangeLayer = (name) => {
+      const item = changeData.find((d) => d.name === name);
+      return item?.change >= 0 ? "#0f7b8f" : "#c44d58";
+    };
+
+    const makeChangeLegend = () => {
+      changeLegend.replaceChildren();
     };
 
     const makePieLegend = () => {
@@ -524,6 +578,33 @@
       makeLegend();
       draw();
       tooltip.classList.remove("visible");
+    };
+
+    const updateChangeData = () => {
+      const year = changeYearSelect.value;
+      const area = changeAreaSelect.value;
+      const rowIndex = rawRows.findIndex((row) => row["年"] === year);
+      if (rowIndex <= 0) return;
+      const current = rawRows[rowIndex];
+      const previous = rawRows[rowIndex - 1];
+      changeData = nationalities
+        .filter((name) => name !== "総数")
+        .map((name) => {
+          const value = Number(current[`${area}_${name}`]) || 0;
+          const prev = Number(previous[`${area}_${name}`]) || 0;
+          return {
+            name,
+            value,
+            prev,
+            change: prev > 0 ? (value - prev) / prev * 100 : null,
+          };
+        })
+        .filter((d) => d.change !== null)
+        .sort((a, b) => b.change - a.change);
+      changeLayers = changeData.map((d) => d.name);
+      makeChangeLegend();
+      drawChange();
+      changeTooltip.classList.remove("visible");
     };
 
     const updateShareChartData = () => {
@@ -718,6 +799,85 @@
 
     };
 
+    const drawChange = () => {
+      const rect = changeWrap.getBoundingClientRect();
+      const dpr = window.devicePixelRatio || 1;
+      changeCanvas.width = Math.round(rect.width * dpr);
+      changeCanvas.height = Math.round(rect.height * dpr);
+      changeCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+      const width = rect.width;
+      const height = rect.height;
+      changeCtx.clearRect(0, 0, width, height);
+      changeCtx.fillStyle = "#fff";
+      changeCtx.fillRect(0, 0, width, height);
+      if (!changeData.length) return;
+
+      const pad = {
+        top: 24,
+        right: width < 720 ? 56 : 74,
+        bottom: 38,
+        left: width < 720 ? 92 : 130,
+      };
+      const plotW = width - pad.left - pad.right;
+      const plotH = height - pad.top - pad.bottom;
+      const maxAbs = niceMax(Math.max(...changeData.map((d) => Math.abs(d.change))));
+      const minX = -maxAbs;
+      const maxX = maxAbs;
+      const x = (value) => pad.left + ((value - minX) / (maxX - minX)) * plotW;
+      const zeroX = x(0);
+      const rowH = plotH / changeData.length;
+      const barH = Math.max(8, Math.min(22, rowH * 0.62));
+
+      changeCtx.font = "12px system-ui, sans-serif";
+      changeCtx.textBaseline = "middle";
+      changeCtx.strokeStyle = "#e6e7e1";
+      changeCtx.lineWidth = 1;
+      changeCtx.fillStyle = "#65727f";
+      changeCtx.textAlign = "center";
+      const tickCount = 4;
+      for (let i = -tickCount; i <= tickCount; i++) {
+        const value = maxAbs / tickCount * i;
+        const tx = x(value);
+        changeCtx.beginPath();
+        changeCtx.moveTo(tx, pad.top);
+        changeCtx.lineTo(tx, pad.top + plotH);
+        changeCtx.stroke();
+        changeCtx.fillText(formatSignedPercent(value), tx, pad.top + plotH + 18);
+      }
+
+      changeCtx.strokeStyle = "#8f969e";
+      changeCtx.beginPath();
+      changeCtx.moveTo(zeroX, pad.top);
+      changeCtx.lineTo(zeroX, pad.top + plotH);
+      changeCtx.stroke();
+
+      changeBars = [];
+      changeData.forEach((d, index) => {
+        const cy = pad.top + rowH * index + rowH / 2;
+        const barX = Math.min(zeroX, x(d.change));
+        const barW = Math.abs(x(d.change) - zeroX);
+        const color = d.change >= 0 ? "#0f7b8f" : "#c44d58";
+        changeCtx.fillStyle = color;
+        changeCtx.fillRect(barX, cy - barH / 2, barW, barH);
+        changeCtx.fillStyle = "#1f2933";
+        changeCtx.textAlign = "right";
+        changeCtx.fillText(d.name, pad.left - 10, cy);
+        changeCtx.textAlign = d.change >= 0 ? "left" : "right";
+        const labelX = d.change >= 0 ? barX + barW + 6 : barX - 6;
+        changeCtx.fillStyle = "#65727f";
+        changeCtx.fillText(formatSignedPercent(d.change), labelX, cy);
+        changeBars.push({
+          ...d,
+          x: barX,
+          y: cy - barH / 2,
+          w: barW,
+          h: barH,
+          cy,
+        });
+      });
+    };
+
     const drawShare = () => {
       if (!shareData) return;
       const rect = shareWrap.getBoundingClientRect();
@@ -875,6 +1035,29 @@
       positionTooltip(pieTooltip, rect, mx, my);
     };
 
+    const showChangeTooltip = (event) => {
+      if (!changeBars.length) return;
+      const rect = changeCanvas.getBoundingClientRect();
+      const mx = event.clientX - rect.left;
+      const my = event.clientY - rect.top;
+      const nearest = changeBars.reduce((best, bar) => {
+        const dist = Math.abs(bar.cy - my);
+        return dist < best.dist ? { bar, dist } : best;
+      }, { bar: changeBars[0], dist: Infinity }).bar;
+      if (my < nearest.y - 10 || my > nearest.y + nearest.h + 10) {
+        changeTooltip.classList.remove("visible");
+        return;
+      }
+      changeTooltip.innerHTML = `
+        <div class="tooltip-year">${changeYearSelect.value}年 ${changeAreaSelect.value}</div>
+        <div class="tooltip-row"><span>${nearest.name}</span><strong>${formatSignedPercent(nearest.change)}</strong></div>
+        <div class="tooltip-row"><span>当年</span><strong>${formatGuests(nearest.value)}</strong></div>
+        <div class="tooltip-row"><span>前年</span><strong>${formatGuests(nearest.prev)}</strong></div>
+      `;
+      changeTooltip.classList.add("visible");
+      positionTooltip(changeTooltip, rect, mx, my);
+    };
+
     const showShareTooltip = (event) => {
       if (!sharePointsByYear.length) return;
       const rect = shareCanvas.getBoundingClientRect();
@@ -899,16 +1082,21 @@
     canvas.addEventListener("pointerleave", () => tooltip.classList.remove("visible"));
     pieCanvas.addEventListener("pointermove", showPieTooltip);
     pieCanvas.addEventListener("pointerleave", () => pieTooltip.classList.remove("visible"));
+    changeCanvas.addEventListener("pointermove", showChangeTooltip);
+    changeCanvas.addEventListener("pointerleave", () => changeTooltip.classList.remove("visible"));
     shareCanvas.addEventListener("pointermove", showShareTooltip);
     shareCanvas.addEventListener("pointerleave", () => shareTooltip.classList.remove("visible"));
     window.addEventListener("resize", () => {
       drawPie();
       draw();
+      drawChange();
       drawShare();
     });
     nationalitySelect.addEventListener("change", updateChartData);
     pieYearSelect.addEventListener("change", updatePieData);
     pieAreaSelect.addEventListener("change", updatePieData);
+    changeYearSelect.addEventListener("change", updateChangeData);
+    changeAreaSelect.addEventListener("change", updateChangeData);
     shareAreaSelect.addEventListener("change", updateShareChartData);
 
     try {
@@ -923,6 +1111,7 @@
       makeLegend();
       updatePieData();
       updateChartData();
+      updateChangeData();
       updateShareChartData();
       status.textContent = `${chartData[0].year}-${chartData.at(-1).year}年`;
     } catch (e) {
